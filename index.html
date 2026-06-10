@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -375,17 +375,35 @@ s.textContent='@keyframes fall{to{transform:translateY(110vh) rotate(720deg);opa
 document.head.appendChild(s);
 
 function toggleNotif(){
-  if(state.notif){state.notif=false;save();renderNotifBtn();showToast('🔕','Reminders off');return;}
-  if(!('Notification'in window)){showToast('❌','Not supported');return;}
+  if(state.notif){state.notif=false;save();renderNotifBtn();clearTimeout(reminderTimeout);showToast('🔕','Reminders off');return;}
+  if(!('Notification'in window)){showToast('❌','Not supported in this browser');return;}
+  if(Notification.permission==='denied'){
+    showToast('⚙️','Go to browser Settings → Notifications to allow');
+    return;
+  }
   Notification.requestPermission().then(p=>{
-    if(p==='granted'){state.notif=true;save();renderNotifBtn();showToast('🔔','Reminders on!');}
-    else showToast('❌','Permission denied');
+    if(p==='granted'){state.notif=true;save();renderNotifBtn();scheduleNextReminder();showToast('🔔','Reminders on! Next: 9am');}
+    else showToast('❌','Permission denied — check browser settings');
   });
 }
 function renderNotifBtn(){
   const b=document.getElementById('notifBtn');
+  const perm='Notification'in window?Notification.permission:'';
+  if(perm==='denied'){b.textContent='⚙️ Allow notifications in settings';b.className='notif-btn';return;}
   b.textContent=state.notif?'🔔 Reminders ON — tap to disable':'🔔 Enable daily reminders';
   b.className='notif-btn'+(state.notif?' on':'');
+}
+let reminderTimeout;
+function scheduleNextReminder(){
+  clearTimeout(reminderTimeout);
+  if(!state.notif||(!('Notification'in window))||Notification.permission!=='granted')return;
+  const now=new Date(),next=new Date();
+  next.setHours(9,0,0,0);
+  if(next<=now)next.setDate(next.getDate()+1);
+  reminderTimeout=setTimeout(()=>{
+    new Notification('⚔️ Daily Quests',{body:'Your quests are waiting. Time to level up!',icon:'./icon-192.png'});
+    scheduleNextReminder();
+  },next-now);
 }
 
 function openModal(){document.getElementById('modal').classList.add('open');}
@@ -407,6 +425,7 @@ if('serviceWorker'in navigator){
 }
 
 load(); renderAll();
+if(state.notif && ('Notification' in window) && Notification.permission==='granted') scheduleNextReminder();
 </script>
 </body>
 </html>
