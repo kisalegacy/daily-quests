@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Daily Quests">
+<meta name="theme-color" content="#7c3aed">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Daily Quests</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0d0d1a; --panel: #13132a; --card: #1a1a35;
+    --accent: #7c3aed; --accent2: #a855f7;
+    --gold: #f59e0b; --green: #10b981; --red: #ef4444; --blue: #3b82f6;
+    --text: #e2e8f0; --muted: #64748b; --border: #2d2d5e;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh; min-height: 100dvh;
+    padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bot));
+    background-image: radial-gradient(ellipse at 20% 20%, rgba(124,58,237,0.08) 0%, transparent 50%);
+    overflow-x: hidden;
+  }
+  .container { max-width: 520px; margin: 0 auto; }
+
+  /* Header */
+  .header { display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; }
+  .header-left h1 { font-size:1.4rem; font-weight:800;
+    background:linear-gradient(135deg,#a855f7,#7c3aed);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+  .header-left .date { color:var(--muted); font-size:0.78rem; margin-top:2px; }
+  .xp-block { text-align:right; }
+  .level-badge { display:inline-block; background:linear-gradient(135deg,var(--gold),#d97706);
+    color:#000; font-weight:800; font-size:0.75rem; padding:3px 10px; border-radius:20px; margin-bottom:5px; }
+  .xp-bar-wrap { width:130px; height:7px; background:var(--border); border-radius:4px; overflow:hidden; }
+  .xp-bar { height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:4px; transition:width 0.6s ease; }
+  .xp-text { color:var(--muted); font-size:0.7rem; margin-top:3px; }
+
+  /* Stats */
+  .stats-row { display:flex; gap:10px; margin-bottom:20px; }
+  .stat-card { flex:1; background:var(--panel); border:1px solid var(--border);
+    border-radius:12px; padding:12px; text-align:center; }
+  .stat-card .val { font-size:1.6rem; font-weight:800; }
+  .stat-card .lbl { color:var(--muted); font-size:0.7rem; margin-top:2px; }
+  .stat-card.streak .val { color:var(--gold); }
+  .stat-card.total .val { color:var(--accent2); }
+  .ring-wrap { position:relative; width:52px; height:52px; margin:0 auto 2px; }
+  .ring-wrap svg { transform:rotate(-90deg); }
+  .ring-bg { fill:none; stroke:var(--border); stroke-width:5; }
+  .ring-fg { fill:none; stroke:var(--green); stroke-width:5; stroke-linecap:round;
+    transition:stroke-dashoffset 0.6s ease; }
+  .ring-text { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    font-size:0.72rem; font-weight:700; color:var(--green); }
+
+  /* Section */
+  .section-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .section-title { font-weight:700; font-size:0.95rem; }
+  .section-badge { background:var(--accent); color:#fff; font-size:0.65rem;
+    padding:2px 8px; border-radius:10px; font-weight:600; }
+
+  /* Quest card */
+  .quest-card { background:var(--card); border:1px solid var(--border);
+    border-radius:14px; padding:14px 16px;
+    display:flex; align-items:center; gap:12px;
+    margin-bottom:9px; cursor:pointer;
+    transition:all 0.2s ease; user-select:none;
+    position:relative; overflow:hidden;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .quest-card:active { transform:scale(0.97); }
+  .quest-card.done { border-color:var(--green); opacity:0.65; }
+  .quest-icon { font-size:1.35rem; min-width:32px; text-align:center; }
+  .quest-info { flex:1; min-width:0; }
+  .quest-name { font-weight:600; font-size:0.88rem; }
+  .quest-desc { color:var(--muted); font-size:0.72rem; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .quest-card.done .quest-name { text-decoration:line-through; color:var(--muted); }
+  .quest-xp { font-size:0.7rem; font-weight:700; color:var(--gold);
+    background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.2);
+    padding:3px 7px; border-radius:8px; white-space:nowrap; flex-shrink:0; }
+  .check-btn { width:26px; height:26px; border-radius:50%; border:2px solid var(--border);
+    background:transparent; display:flex; align-items:center; justify-content:center;
+    font-size:13px; flex-shrink:0; transition:all 0.2s; }
+  .quest-card.done .check-btn { border-color:var(--green); background:var(--green); color:#fff; }
+  .bonus-header { margin-top:20px; }
+  .quest-card.bonus { border-style:dashed; }
+  .quest-card.bonus .quest-xp { color:var(--accent2); background:rgba(168,85,247,0.1); border-color:rgba(168,85,247,0.2); }
+
+  /* All done */
+  #all-done { display:none; margin-top:16px;
+    background:linear-gradient(135deg,rgba(16,185,129,0.15),rgba(124,58,237,0.1));
+    border:1px solid var(--green); border-radius:16px; padding:20px; text-align:center; }
+  #all-done.show { display:block; }
+  #all-done .big { font-size:1.8rem; margin-bottom:6px; }
+  #all-done h3 { font-size:1.1rem; color:var(--green); }
+  #all-done p { color:var(--muted); font-size:0.8rem; margin-top:4px; }
+
+  /* Add btn */
+  .add-btn { width:100%; margin-top:10px; padding:12px;
+    background:transparent; border:1px dashed var(--border);
+    border-radius:12px; color:var(--muted); cursor:pointer;
+    font-size:0.88rem; transition:all 0.2s; }
+
+  /* Toast */
+  #toast { position:fixed; bottom:calc(20px + var(--safe-bot)); left:50%;
+    transform:translateX(-50%) translateY(120px);
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:12px; padding:11px 18px;
+    display:flex; align-items:center; gap:8px;
+    font-size:0.88rem; font-weight:600;
+    box-shadow:0 8px 32px rgba(0,0,0,0.5);
+    transition:transform 0.35s cubic-bezier(.34,1.56,.64,1);
+    z-index:999; white-space:nowrap; }
+  #toast.show { transform:translateX(-50%) translateY(0); }
+
+  /* Notif */
+  .notif-btn { background:transparent; border:1px solid var(--border);
+    color:var(--muted); border-radius:8px; padding:8px 14px;
+    font-size:0.8rem; cursor:pointer; margin-top:16px; width:100%; }
+  .notif-btn.on { border-color:var(--green); color:var(--green); }
+
+  /* Modal */
+  .modal-overlay { display:none; position:fixed; inset:0;
+    background:rgba(0,0,0,0.75); z-index:100; align-items:flex-end; justify-content:center; }
+  .modal-overlay.open { display:flex; }
+  .modal { background:var(--panel); border:1px solid var(--border);
+    border-radius:20px 20px 0 0; padding:24px 20px calc(20px + var(--safe-bot));
+    width:100%; max-width:520px; }
+  .modal h3 { margin-bottom:14px; font-size:1rem; }
+  .modal input, .modal select {
+    width:100%; background:var(--card); border:1px solid var(--border);
+    border-radius:8px; padding:10px 12px; color:var(--text);
+    font-size:0.9rem; margin-bottom:10px; outline:none;
+    -webkit-appearance:none; }
+  .modal input:focus { border-color:var(--accent); }
+  .modal-btns { display:flex; gap:10px; margin-top:6px; }
+  .btn-primary { flex:1; padding:12px; background:var(--accent); color:#fff;
+    border:none; border-radius:10px; cursor:pointer; font-weight:700; font-size:0.95rem; }
+  .btn-cancel { padding:12px 16px; background:transparent; color:var(--muted);
+    border:1px solid var(--border); border-radius:10px; cursor:pointer; }
+
+  .confetti { position:fixed; pointer-events:none; z-index:9999; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="header-left">
+      <h1>⚔️ Daily Quests</h1>
+      <div class="date" id="dateDisplay"></div>
+    </div>
+    <div class="xp-block">
+      <div class="level-badge" id="levelBadge">LVL 1</div>
+      <div class="xp-bar-wrap"><div class="xp-bar" id="xpBar" style="width:0%"></div></div>
+      <div class="xp-text" id="xpText">0 / 100 XP</div>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card streak">
+      <div class="val" id="streakVal">0</div>
+      <div class="lbl">🔥 Streak</div>
+    </div>
+    <div class="stat-card">
+      <div class="ring-wrap">
+        <svg width="52" height="52" viewBox="0 0 52 52">
+          <circle class="ring-bg" cx="26" cy="26" r="22"/>
+          <circle class="ring-fg" id="progressRing" cx="26" cy="26" r="22"
+                  stroke-dasharray="138.23" stroke-dashoffset="138.23"/>
+        </svg>
+        <div class="ring-text" id="ringText">0%</div>
+      </div>
+      <div class="lbl">Progress</div>
+    </div>
+    <div class="stat-card total">
+      <div class="val" id="totalXpVal">0</div>
+      <div class="lbl">⚡ Total XP</div>
+    </div>
+  </div>
+
+  <div class="section-header">
+    <span class="section-title">📋 Daily Quests</span>
+    <span class="section-badge" id="mainBadge">0/0</span>
+  </div>
+  <div id="mainQuests"></div>
+
+  <div class="section-header bonus-header">
+    <span class="section-title">✨ Bonus Quests</span>
+    <span class="section-badge" id="bonusBadge" style="background:#7c3aed">0/0</span>
+  </div>
+  <div id="bonusQuests"></div>
+
+  <button class="add-btn" onclick="openModal()">+ Add custom quest</button>
+
+  <div id="all-done">
+    <div class="big">🏆</div>
+    <h3>All quests complete!</h3>
+    <p>You're a beast. Streak extended. Come back tomorrow.</p>
+  </div>
+
+  <button class="notif-btn" id="notifBtn" onclick="toggleNotif()">🔔 Enable daily reminders</button>
+</div>
+
+<div id="toast"><span id="toastIcon"></span><span id="toastMsg"></span></div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3>➕ Add Quest</h3>
+    <input type="text" id="newName" placeholder="Quest name" autocomplete="off"/>
+    <input type="text" id="newDesc" placeholder="Short description (optional)" autocomplete="off"/>
+    <input type="text" id="newIcon" placeholder="Emoji icon e.g. 💧" maxlength="4" autocomplete="off"/>
+    <select id="newXp">
+      <option value="10">10 XP — Quick win</option>
+      <option value="20" selected>20 XP — Standard</option>
+      <option value="30">30 XP — Challenging</option>
+      <option value="50">50 XP — Boss quest</option>
+    </select>
+    <select id="newType">
+      <option value="main">Daily Quest</option>
+      <option value="bonus">Bonus Quest</option>
+    </select>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="addCustomQuest()">Add Quest</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_QUESTS = [
+  {id:'q1',name:'Go to the gym',desc:'Day A / B / C',icon:'🏋️',xp:50,type:'main'},
+  {id:'q2',name:'MDPH paperwork',desc:'Scan, email or follow up',icon:'📄',xp:40,type:'main'},
+  {id:'q3',name:'Job application',desc:'Apply to at least 1 position',icon:'💼',xp:30,type:'main'},
+  {id:'q4',name:'Drink 2L of water',desc:'Hydration = recovery',icon:'💧',xp:20,type:'main'},
+  {id:'q5',name:'Sleep before 2am',desc:'Your body needs it',icon:'😴',xp:30,type:'main'},
+  {id:'q6',name:'Walk 20+ minutes',desc:'Rest day cardio',icon:'🚶',xp:15,type:'bonus'},
+  {id:'q7',name:'VR Boxing session',desc:'Counts as Day B cardio',icon:'🥊',xp:35,type:'bonus'},
+  {id:'q8',name:'Eat a proper meal',desc:'Not just snacks',icon:'🍽️',xp:15,type:'bonus'},
+];
+
+let state = {xp:0,level:1,streak:0,lastCompleteDate:null,quests:JSON.parse(JSON.stringify(DEFAULT_QUESTS)),completed:{},notif:false};
+
+function today(){ return new Date().toISOString().split('T')[0]; }
+function load(){
+  const s = localStorage.getItem('dq_state');
+  if(s){
+    const d = JSON.parse(s);
+    Object.assign(state, d);
+    const customIds = new Set(DEFAULT_QUESTS.map(q=>q.id));
+    const custom = (d.quests||[]).filter(q=>!customIds.has(q.id));
+    state.quests = [...DEFAULT_QUESTS, ...custom];
+  }
+  const t = today();
+  if(state.lastCompleteDate && state.lastCompleteDate !== t){
+    const yd = new Date(); yd.setDate(yd.getDate()-1);
+    if(state.lastCompleteDate !== yd.toISOString().split('T')[0]) state.streak = 0;
+  }
+}
+function save(){ localStorage.setItem('dq_state', JSON.stringify(state)); }
+function todayDone(){ return state.completed[today()]||[]; }
+function isDone(id){ return todayDone().includes(id); }
+function xpForLevel(l){ return l*100; }
+function recalcLevel(){
+  state.level=1;
+  let th=xpForLevel(state.level);
+  while(state.xp>=th){state.level++;th+=xpForLevel(state.level);}
+}
+function xpInLevel(){ let b=0; for(let l=1;l<state.level;l++)b+=xpForLevel(l); return state.xp-b; }
+
+function toggle(id,xpVal){
+  const t=today();
+  if(!state.completed[t]) state.completed[t]=[];
+  if(!isDone(id)){
+    state.completed[t].push(id);
+    state.xp+=xpVal; recalcLevel();
+    showToast('✅',`+${xpVal} XP!`); confetti();
+  } else {
+    state.completed[t]=state.completed[t].filter(x=>x!==id);
+    state.xp=Math.max(0,state.xp-xpVal); recalcLevel();
+  }
+  save(); renderQuests(); checkDone();
+}
+
+function checkDone(){
+  const main=state.quests.filter(q=>q.type==='main');
+  const allDone=main.length>0&&main.every(q=>isDone(q.id));
+  document.getElementById('all-done').classList.toggle('show',allDone);
+  if(allDone){
+    const t=today();
+    if(state.lastCompleteDate!==t){
+      const yd=new Date(); yd.setDate(yd.getDate()-1);
+      state.streak = state.lastCompleteDate===yd.toISOString().split('T')[0] ? state.streak+1 : 1;
+      state.lastCompleteDate=t; save(); renderStats();
+    }
+  }
+}
+
+function renderAll(){ renderHeader(); renderStats(); renderXP(); renderQuests(); checkDone(); renderNotifBtn(); }
+
+function renderHeader(){
+  document.getElementById('dateDisplay').textContent =
+    new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+}
+
+function renderXP(){
+  const pct=Math.min(100,Math.round(xpInLevel()/xpForLevel(state.level)*100));
+  document.getElementById('xpBar').style.width=pct+'%';
+  document.getElementById('xpText').textContent=`${xpInLevel()} / ${xpForLevel(state.level)} XP`;
+  document.getElementById('levelBadge').textContent=`LVL ${state.level}`;
+  document.getElementById('totalXpVal').textContent=state.xp;
+}
+
+function renderStats(){
+  document.getElementById('streakVal').textContent=state.streak;
+  const main=state.quests.filter(q=>q.type==='main');
+  const dc=main.filter(q=>isDone(q.id)).length;
+  const pct=main.length?Math.round(dc/main.length*100):0;
+  const circ=2*Math.PI*22;
+  document.getElementById('progressRing').style.strokeDashoffset=circ-(pct/100)*circ;
+  document.getElementById('ringText').textContent=pct+'%';
+}
+
+function renderQuests(){
+  const main=state.quests.filter(q=>q.type==='main');
+  const bonus=state.quests.filter(q=>q.type==='bonus');
+  document.getElementById('mainBadge').textContent=`${main.filter(q=>isDone(q.id)).length}/${main.length}`;
+  document.getElementById('bonusBadge').textContent=`${bonus.filter(q=>isDone(q.id)).length}/${bonus.length}`;
+  document.getElementById('mainQuests').innerHTML=main.map(q=>qHTML(q,false)).join('');
+  document.getElementById('bonusQuests').innerHTML=bonus.map(q=>qHTML(q,true)).join('');
+  renderStats(); renderXP();
+}
+
+function qHTML(q,isBonus){
+  const d=isDone(q.id);
+  return `<div class="quest-card${d?' done':''}${isBonus?' bonus':''}" onclick="toggle('${q.id}',${q.xp})">
+    <div class="quest-icon">${q.icon}</div>
+    <div class="quest-info"><div class="quest-name">${q.name}</div><div class="quest-desc">${q.desc}</div></div>
+    <div class="quest-xp">+${q.xp} XP</div>
+    <div class="check-btn">${d?'✓':''}</div>
+  </div>`;
+}
+
+let toastT;
+function showToast(icon,msg){
+  document.getElementById('toastIcon').textContent=icon;
+  document.getElementById('toastMsg').textContent=msg;
+  const el=document.getElementById('toast');
+  el.classList.add('show'); clearTimeout(toastT);
+  toastT=setTimeout(()=>el.classList.remove('show'),2200);
+}
+
+function confetti(){
+  const colors=['#7c3aed','#a855f7','#f59e0b','#10b981','#3b82f6'];
+  for(let i=0;i<14;i++){
+    const el=document.createElement('div');
+    el.className='confetti';
+    el.style.cssText=`left:${Math.random()*100}vw;top:-10px;
+      width:${5+Math.random()*6}px;height:${5+Math.random()*6}px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      border-radius:${Math.random()>.5?'50%':'2px'};
+      animation:fall ${1+Math.random()*1.2}s ease-in forwards;`;
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),2500);
+  }
+}
+const s=document.createElement('style');
+s.textContent='@keyframes fall{to{transform:translateY(110vh) rotate(720deg);opacity:0;}}';
+document.head.appendChild(s);
+
+function toggleNotif(){
+  if(state.notif){state.notif=false;save();renderNotifBtn();showToast('🔕','Reminders off');return;}
+  if(!('Notification'in window)){showToast('❌','Not supported');return;}
+  Notification.requestPermission().then(p=>{
+    if(p==='granted'){state.notif=true;save();renderNotifBtn();showToast('🔔','Reminders on!');}
+    else showToast('❌','Permission denied');
+  });
+}
+function renderNotifBtn(){
+  const b=document.getElementById('notifBtn');
+  b.textContent=state.notif?'🔔 Reminders ON — tap to disable':'🔔 Enable daily reminders';
+  b.className='notif-btn'+(state.notif?' on':'');
+}
+
+function openModal(){document.getElementById('modal').classList.add('open');}
+function closeModal(){document.getElementById('modal').classList.remove('open');}
+function addCustomQuest(){
+  const name=document.getElementById('newName').value.trim();
+  if(!name){showToast('⚠️','Name required');return;}
+  state.quests.push({id:'c_'+Date.now(),name,desc:document.getElementById('newDesc').value.trim()||'Custom quest',
+    icon:document.getElementById('newIcon').value.trim()||'🎯',
+    xp:parseInt(document.getElementById('newXp').value),type:document.getElementById('newType').value});
+  save();renderQuests();closeModal();showToast('✅','Quest added!');
+  ['newName','newDesc','newIcon'].forEach(id=>document.getElementById(id).value='');
+}
+document.getElementById('modal').addEventListener('click',e=>{if(e.target===document.getElementById('modal'))closeModal();});
+
+// Register service worker
+if('serviceWorker'in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js'));
+}
+
+load(); renderAll();
+</script>
+</body>
+</html>
